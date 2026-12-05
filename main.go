@@ -1,4 +1,4 @@
-package godocx
+package main
 
 import (
 	"archive/zip"
@@ -7,7 +7,26 @@ import (
 )
 
 func main() {
+	doc := &Document{
+		FileName: "DocxExamples/hello_world.docx",
+	}
 
+	if err := doc.Unpack(); err != nil {
+		panic(err)
+	}
+
+	tree, err := parseXML(doc.DocContent)
+	if err != nil {
+		panic(err)
+	}
+
+	printTree(tree, 0)
+
+	found := findNode(tree, "t")
+	fmt.Printf("\nFound Text: %s", found.textContent)
+
+	modifyNode(found, updateNode{textContent: "This is new!"})
+	fmt.Printf("\nFound Text: %s", found.textContent)
 }
 
 //Goal: open a .docx file and then write it to a new .docx file
@@ -20,8 +39,8 @@ type Document struct {
 }
 
 // unpacks the document into a document struct.
-func (d *Document) Unpack(filePath string) error {
-	closer, err := zip.OpenReader(filePath)
+func (d *Document) Unpack() error {
+	closer, err := zip.OpenReader(d.FileName)
 	if err != nil {
 		return err
 	}
