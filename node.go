@@ -123,21 +123,3 @@ func (n *node) Modify(newNodeContent updateNode) {
 		n.escapeXMLTextContent()
 	}
 }
-
-func (d *Document) updateXML(nodes []*node) {
-
-	//Potential issue to resolve, what if they are in an order where the length of bytes gets ruined!?
-	for _, n := range nodes {
-		var out bytes.Buffer
-		openTag := d.DocContent[n.start:n.openEnd]
-		closeTag := d.DocContent[n.endStart:n.end]
-
-		out.Write(d.DocContent[:n.start])
-		out.Write(openTag)
-		out.Write([]byte(n.textContent))
-		out.Write(closeTag)
-		out.Write(d.DocContent[n.end:])
-
-		d.DocContent = out.Bytes()
-	}
-}
