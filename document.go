@@ -3,8 +3,10 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"fmt"
 	"io"
+	"slices"
 )
 
 const SIZE_LIMIT = 64 << 20
@@ -51,18 +53,31 @@ func (d *Document) Unpack() error {
 }
 
 func (d *Document) updateXML(nodes []*node) {
-	//Potential issue to resolve, what if they are in an order where the length of bytes gets ruined!?
+
+	//sort by start point
+	slices.SortFunc(nodes, func(a, b *node) int {
+		return cmp.Compare(a.start, b.start)
+	})
+	//amount to add based on the previous start
+	byteIncrease := 0
+
 	for _, n := range nodes {
 		var out bytes.Buffer
-		openTag := d.DocContent[n.start:n.openEnd]
-		closeTag := d.DocContent[n.endStart:n.end]
+		start := n.start + byteIncrease
+		openEnd := n.openEnd + byteIncrease
+		endStart := n.endStart + byteIncrease
+		end := n.end + byteIncrease
 
-		out.Write(d.DocContent[:n.start])
+		openTag := d.DocContent[start:openEnd]
+		closeTag := d.DocContent[endStart:end]
+
+		out.Write(d.DocContent[:start])
 		out.Write(openTag)
 		out.Write([]byte(n.textContent))
 		out.Write(closeTag)
-		out.Write(d.DocContent[n.end:])
+		out.Write(d.DocContent[end:])
 
 		d.DocContent = out.Bytes()
+		byteIncrease += len([]byte(n.textContent))
 	}
 }
