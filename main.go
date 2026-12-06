@@ -50,7 +50,8 @@ func main() {
 	tree2.PrintTree(0)
 
 	//Replace hello world file
-	if err := doc.ReplaceOriginalFile(); err != nil {
+	_, err = doc.ReplaceOriginalFile()
+	if err != nil {
 		panic(err)
 	}
 

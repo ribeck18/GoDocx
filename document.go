@@ -84,16 +84,16 @@ func (d *Document) UpdateXML(nodes []*node) {
 	}
 }
 
-func (d *Document) ReplaceOriginalFile() error {
+func (d *Document) ReplaceOriginalFile() (*os.File, error) {
 	reader, err := zip.OpenReader(d.FileName)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer reader.Close()
 
 	tmpFile, err := os.CreateTemp(filepath.Dir(d.FileName), "docx-*.tmp")
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	defer os.Remove(tmpFile.Name())
@@ -103,33 +103,33 @@ func (d *Document) ReplaceOriginalFile() error {
 	for _, f := range reader.File {
 		if f.Name != "word/document.xml" {
 			if err := tmpWriter.Copy(f); err != nil {
-				return err
+				return nil, err
 			}
 			continue
 		}
 
 		w, err := tmpWriter.Create(f.Name)
 		if err != nil {
-			return err
+			return nil, err
 		}
 
 		_, err = w.Write(d.DocContent)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 
 	if err := reader.Close(); err != nil {
-		return err
+		return nil, err
 	}
 	if err := tmpWriter.Close(); err != nil {
-		return fmt.Errorf("check me: %w", err)
+		return nil, err
 	}
 	if err := tmpFile.Close(); err != nil {
-		return err
+		return nil, err
 	}
 
 	os.Rename(tmpFile.Name(), d.FileName)
 
-	return nil
+	return tmpFile, nil
 }
