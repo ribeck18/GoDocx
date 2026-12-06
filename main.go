@@ -9,7 +9,7 @@ func main() {
 		FileName: "DocxExamples/hello_world.docx",
 	}
 
-	if err := doc.Unpack(); err != nil {
+	if err := doc.UnpackFromFile(); err != nil {
 		panic(err)
 	}
 
@@ -27,8 +27,31 @@ func main() {
 	fmt.Printf("\nFound Text: %s\n", found.textContent)
 
 	fmt.Printf("Original XML: %s\n", string(doc.DocContent))
-	doc.updateXML([]*node{found})
+	doc.UpdateXML([]*node{found})
 	fmt.Println()
 	fmt.Printf("Changed XML: %s\n", string(doc.DocContent))
+
+	//gohper document
+	fmt.Printf("Tests on gopher document")
+
+	doc2 := &Document{
+		FileName: "DocxExamples/golang_paragraph.docx",
+	}
+
+	if err := doc2.UnpackFromFile(); err != nil {
+		panic(err)
+	}
+
+	tree2, err := parseXML(doc2.DocContent)
+	if err != nil {
+		panic(err)
+	}
+
+	tree2.PrintTree(0)
+
+	//Replace hello world file
+	if err := doc.ReplaceOriginalFile(); err != nil {
+		panic(err)
+	}
 
 }

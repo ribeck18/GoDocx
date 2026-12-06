@@ -6,6 +6,8 @@ import (
 	"cmp"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"slices"
 )
 
@@ -17,7 +19,7 @@ type Document struct {
 }
 
 // unpacks the document into a document struct.
-func (d *Document) Unpack() error {
+func (d *Document) UnpackFromFile() error {
 	closer, err := zip.OpenReader(d.FileName)
 	if err != nil {
 		return err
@@ -52,7 +54,7 @@ func (d *Document) Unpack() error {
 	return nil
 }
 
-func (d *Document) updateXML(nodes []*node) {
+func (d *Document) UpdateXML(nodes []*node) {
 
 	//sort by start point
 	slices.SortFunc(nodes, func(a, b *node) int {
@@ -80,4 +82,54 @@ func (d *Document) updateXML(nodes []*node) {
 		d.DocContent = out.Bytes()
 		byteIncrease += len([]byte(n.textContent))
 	}
+}
+
+func (d *Document) ReplaceOriginalFile() error {
+	reader, err := zip.OpenReader(d.FileName)
+	if err != nil {
+		return err
+	}
+	defer reader.Close()
+
+	tmpFile, err := os.CreateTemp(filepath.Dir(d.FileName), "docx-*.tmp")
+	if err != nil {
+		return err
+	}
+
+	defer os.Remove(tmpFile.Name())
+
+	tmpWriter := zip.NewWriter(tmpFile)
+
+	for _, f := range reader.File {
+		if f.Name != "word/document.xml" {
+			if err := tmpWriter.Copy(f); err != nil {
+				return err
+			}
+			continue
+		}
+
+		w, err := tmpWriter.Create(f.Name)
+		if err != nil {
+			return err
+		}
+
+		_, err = w.Write(d.DocContent)
+		if err != nil {
+			return err
+		}
+	}
+
+	if err := reader.Close(); err != nil {
+		return err
+	}
+	if err := tmpWriter.Close(); err != nil {
+		return fmt.Errorf("check me: %w", err)
+	}
+	if err := tmpFile.Close(); err != nil {
+		return err
+	}
+
+	os.Rename(tmpFile.Name(), d.FileName)
+
+	return nil
 }
