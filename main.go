@@ -20,13 +20,19 @@ func main() {
 		panic(err)
 	}
 
-	printTree(tree, 0)
+	tree.PrintTree(0)
 
-	found := findNode(tree, "t")
+	found := tree.FindChildNode("t")
 	fmt.Printf("\nFound Text: %s", found.textContent)
 
-	modifyNode(found, updateNode{textContent: "This is new!"})
-	fmt.Printf("\nFound Text: %s", found.textContent)
+	found.Modify(updateNode{textContent: "This is new!"})
+	fmt.Printf("\nFound Text: %s\n", found.textContent)
+
+	fmt.Printf("Original XML: %s\n", string(doc.DocContent))
+	doc.updateXML([]*node{found})
+	fmt.Println()
+	fmt.Printf("Changed XML: %s\n", string(doc.DocContent))
+
 }
 
 //Goal: open a .docx file and then write it to a new .docx file

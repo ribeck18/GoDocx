@@ -12,6 +12,7 @@ type node struct {
 	tagName     string
 	start       int
 	openEnd     int
+	endStart    int
 	end         int
 	textContent string
 	children    []*node
@@ -21,6 +22,7 @@ type updateNode struct {
 	tagName     string
 	start       int
 	openEnd     int
+	endStart    int
 	end         int
 	textContent string
 }
@@ -62,6 +64,7 @@ func parseXML(xmlContent []byte) (*node, error) {
 
 		case xml.EndElement:
 			stack[len(stack)-1].end = int(decoder.InputOffset())
+			stack[len(stack)-1].endStart = startPos
 			stack = stack[:len(stack)-1]
 
 		}
@@ -71,23 +74,23 @@ func parseXML(xmlContent []byte) (*node, error) {
 	return root, nil
 }
 
-func printTree(n *node, depth int) {
+func (n *node) PrintTree(depth int) {
 	indent := strings.Repeat("  ", depth)
 	fmt.Printf("%sName: %s | Start: %v | Open End: %v | End: %v | Text: %s\n", indent, n.tagName, n.start, n.openEnd, n.end, n.textContent)
 
 	for _, child := range n.children {
-		printTree(child, depth+1)
+		child.PrintTree(depth + 1)
 	}
 }
 
 // recursively searches for the node with nodeName, returns as nil if node is not found
-func findNode(n *node, nodeName string) *node {
+func (n *node) FindChildNode(nodeName string) *node {
 	if n.tagName == nodeName {
 		return n
 	}
 
 	for _, child := range n.children {
-		found := findNode(child, nodeName)
+		found := child.FindChildNode(nodeName)
 		if found != nil {
 			return found
 		}
@@ -96,20 +99,45 @@ func findNode(n *node, nodeName string) *node {
 	return nil
 }
 
-func modifyNode(oldNode *node, newNodeContent updateNode) {
+func (n *node) escapeXMLTextContent() {
+	var escaped bytes.Buffer
+	xml.Escape(&escaped, []byte(n.textContent))
+	n.textContent = escaped.String()
+}
+
+func (n *node) Modify(newNodeContent updateNode) {
 	if newNodeContent.tagName != "" {
-		oldNode.tagName = newNodeContent.tagName
+		n.tagName = newNodeContent.tagName
 	}
 	if newNodeContent.start != 0 {
-		oldNode.start = newNodeContent.start
+		n.start = newNodeContent.start
 	}
 	if newNodeContent.openEnd != 0 {
-		oldNode.openEnd = newNodeContent.openEnd
+		n.openEnd = newNodeContent.openEnd
 	}
 	if newNodeContent.end != 0 {
-		oldNode.end = newNodeContent.end
+		n.end = newNodeContent.end
 	}
 	if newNodeContent.textContent != "" {
-		oldNode.textContent = newNodeContent.textContent
+		n.textContent = newNodeContent.textContent
+		n.escapeXMLTextContent()
+	}
+}
+
+func (d *Document) updateXML(nodes []*node) {
+
+	//Potential issue to resolve, what if they are in an order where the length of bytes gets ruined!?
+	for _, n := range nodes {
+		var out bytes.Buffer
+		openTag := d.DocContent[n.start:n.openEnd]
+		closeTag := d.DocContent[n.endStart:n.end]
+
+		out.Write(d.DocContent[:n.start])
+		out.Write(openTag)
+		out.Write([]byte(n.textContent))
+		out.Write(closeTag)
+		out.Write(d.DocContent[n.end:])
+
+		d.DocContent = out.Bytes()
 	}
 }
