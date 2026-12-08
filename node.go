@@ -135,44 +135,57 @@ type Run struct {
 }
 
 type Property struct {
-	Type  PropType
+	Type  string
+	Value string
 	Start int
 	End   int
 }
 
-type PropType string
+func (p *Property) FindValue() {
+	//This needs to check if the property carries a value and if it does it needs to set p.Value
+	//This will be common on strike throughs and font sizes and colors etc.
+	//Remember to add this to n.Runs() so that it auto determines the prop value
+}
 
-const (
-	Bold PropType = "b"
-)
+func (n *node) Runs() []*Run {
+	var rNodes []*node
 
-func (n *node) Runs() ([]*Run, error) {
-	for _, node := range n.Children {
+	var runNodes func(*node)
+	runNodes = func(root *node) {
+		if root.TagName == "r" {
+			rNodes = append(rNodes, root)
+		}
 
-		//Find every run and then return a list of runs. This code should already find a run.
-		if node.TagName == "r" {
-			run := &Run{RunStart: node.Start, RunEnd: node.End}
-			for _, child := range node.Children {
-				var props []*Property
-				if child.TagName == "rPr" {
-					for _, propNode := range child.Children {
-						prop := &Property{
-							Type:  PropType(propNode.TagName),
-							Start: propNode.Start,
-							End:   propNode.End,
-						}
-						props = append(props, prop)
-					}
-				}
-				if child.TagName == "t" {
-					run.Text = child.TextContent
-					run.TextStart = child.Start
-					run.TextEnd = child.End
-				}
-
-				run.Properties = props
-			}
-
+		for _, child := range root.Children {
+			runNodes(child)
 		}
 	}
+	runNodes(n)
+
+	var runs []*Run
+	for _, rNode := range rNodes {
+		run := &Run{RunStart: rNode.Start, RunEnd: rNode.End}
+		for _, child := range rNode.Children {
+			if child.TagName == "rPr" {
+				for _, propNode := range child.Children {
+					prop := &Property{
+						Type:  propNode.TagName,
+						Start: propNode.Start,
+						End:   propNode.End,
+					}
+					run.Properties = append(run.Properties, prop)
+				}
+			}
+
+			if child.TagName == "t" {
+				run.Text = child.TextContent
+				run.TextStart = child.Start
+				run.TextEnd = child.End
+			}
+		}
+
+		runs = append(runs, run)
+	}
+
+	return runs
 }
