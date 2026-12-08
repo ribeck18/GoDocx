@@ -13,7 +13,7 @@ func main() {
 		panic(err)
 	}
 
-	tree, err := parseXML(doc.DocContent)
+	tree, err := ParseXML(doc.DocContent)
 	if err != nil {
 		panic(err)
 	}
@@ -21,10 +21,10 @@ func main() {
 	tree.PrintTree(0)
 
 	found := tree.FindChildNode("t")
-	fmt.Printf("\nFound Text: %s", found.textContent)
+	fmt.Printf("\nFound Text: %s", found.TextContent)
 
-	found.Modify(updateNode{textContent: "This is new!"})
-	fmt.Printf("\nFound Text: %s\n", found.textContent)
+	found.Modify(updateNode{TextContent: "This is new!"})
+	fmt.Printf("\nFound Text: %s\n", found.TextContent)
 
 	fmt.Printf("Original XML: %s\n", string(doc.DocContent))
 	doc.UpdateXML([]*node{found})
@@ -42,7 +42,7 @@ func main() {
 		panic(err)
 	}
 
-	tree2, err := parseXML(doc2.DocContent)
+	tree2, err := ParseXML(doc2.DocContent)
 	if err != nil {
 		panic(err)
 	}

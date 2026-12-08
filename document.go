@@ -58,29 +58,29 @@ func (d *Document) UpdateXML(nodes []*node) {
 
 	//sort by start point
 	slices.SortFunc(nodes, func(a, b *node) int {
-		return cmp.Compare(a.start, b.start)
+		return cmp.Compare(a.Start, b.Start)
 	})
 	//amount to add based on the previous start
 	byteIncrease := 0
 
 	for _, n := range nodes {
 		var out bytes.Buffer
-		start := n.start + byteIncrease
-		openEnd := n.openEnd + byteIncrease
-		endStart := n.endStart + byteIncrease
-		end := n.end + byteIncrease
+		start := n.Start + byteIncrease
+		openEnd := n.OpenEnd + byteIncrease
+		endStart := n.EndStart + byteIncrease
+		end := n.End + byteIncrease
 
 		openTag := d.DocContent[start:openEnd]
 		closeTag := d.DocContent[endStart:end]
 
 		out.Write(d.DocContent[:start])
 		out.Write(openTag)
-		out.Write([]byte(n.textContent))
+		out.Write([]byte(n.TextContent))
 		out.Write(closeTag)
 		out.Write(d.DocContent[end:])
 
 		d.DocContent = out.Bytes()
-		byteIncrease += len([]byte(n.textContent))
+		byteIncrease += len([]byte(n.TextContent))
 	}
 }
 
@@ -133,3 +133,11 @@ func (d *Document) ReplaceOriginalFile() (*os.File, error) {
 
 	return tmpFile, nil
 }
+
+// func (d *Document) ParseContent() error {
+// 	root, err := ParseXML(d.DocContent)
+// 	if err != nil {
+// 		return err
+// 	}
+//
+// }
