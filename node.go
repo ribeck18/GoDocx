@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 )
 
@@ -188,4 +189,20 @@ func (n *node) Runs() []*Run {
 	}
 
 	return runs
+}
+
+func (r *Run) EditText(newText string) {
+	r.Text = newText
+}
+
+func (r *Run) AddProp(p *Property) {
+	r.Properties = append(r.Properties, p)
+}
+
+func (r *Run) RemoveProp(p *Property) {
+	for i, prop := range r.Properties {
+		if prop.Type == p.Type {
+			r.Properties = slices.Delete(r.Properties, i, i+1)
+		}
+	}
 }
