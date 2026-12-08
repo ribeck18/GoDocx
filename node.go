@@ -123,3 +123,56 @@ func (n *node) Modify(newNodeContent updateNode) {
 		n.escapeXMLTextContent()
 	}
 }
+
+// need a func that finds specific runs so that I can see their exact format in the run.
+type Run struct {
+	Properties []*Property
+	Text       string
+	RunStart   int
+	RunEnd     int
+	TextStart  int
+	TextEnd    int
+}
+
+type Property struct {
+	Type  PropType
+	Start int
+	End   int
+}
+
+type PropType string
+
+const (
+	Bold PropType = "b"
+)
+
+func (n *node) Runs() ([]*Run, error) {
+	for _, node := range n.Children {
+
+		//Find every run and then return a list of runs. This code should already find a run.
+		if node.TagName == "r" {
+			run := &Run{RunStart: node.Start, RunEnd: node.End}
+			for _, child := range node.Children {
+				var props []*Property
+				if child.TagName == "rPr" {
+					for _, propNode := range child.Children {
+						prop := &Property{
+							Type:  PropType(propNode.TagName),
+							Start: propNode.Start,
+							End:   propNode.End,
+						}
+						props = append(props, prop)
+					}
+				}
+				if child.TagName == "t" {
+					run.Text = child.TextContent
+					run.TextStart = child.Start
+					run.TextEnd = child.End
+				}
+
+				run.Properties = props
+			}
+
+		}
+	}
+}
