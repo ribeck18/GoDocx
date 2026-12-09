@@ -16,6 +16,8 @@ const SIZE_LIMIT = 64 << 20
 type Document struct {
 	FileName   string
 	DocContent []byte
+	NodeTree   *node
+	Runs       []*Run
 }
 
 // unpacks the document into a document struct.
@@ -134,10 +136,21 @@ func (d *Document) ReplaceOriginalFile() (*os.File, error) {
 	return tmpFile, nil
 }
 
-// func (d *Document) ParseContent() error {
-// 	root, err := ParseXML(d.DocContent)
-// 	if err != nil {
-// 		return err
-// 	}
-//
-// }
+// Parse the document into nodes and runs
+func (d *Document) ParseContent() error {
+	root, err := ParseXML(d.DocContent)
+	if err != nil {
+		return err
+	}
+
+	d.NodeTree = root
+	d.Runs = root.Runs()
+
+	return nil
+}
+
+// Document modifcation:
+// break it into nodes, and make runs. Then the modification of runs modifes nodes which are used to modify the actual document.
+func (d *Document) Modify(runIndex int, newRun *Run) error {
+	return nil
+}

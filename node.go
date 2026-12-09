@@ -133,6 +133,7 @@ type Run struct {
 	RunEnd     int
 	TextStart  int
 	TextEnd    int
+	NodesMap   map[string]*node
 }
 
 type Property struct {
@@ -148,6 +149,7 @@ func (p *Property) FindValue() {
 	//Remember to add this to n.Runs() so that it auto determines the prop value
 }
 
+// Finds all of the runs in a given node tree
 func (n *node) Runs() []*Run {
 	var rNodes []*node
 
@@ -166,15 +168,19 @@ func (n *node) Runs() []*Run {
 	var runs []*Run
 	for _, rNode := range rNodes {
 		run := &Run{RunStart: rNode.Start, RunEnd: rNode.End}
+		nodeMap := map[string]*node{"runHead": rNode}
 		for _, child := range rNode.Children {
 			if child.TagName == "rPr" {
-				for _, propNode := range child.Children {
+				for i, propNode := range child.Children {
 					prop := &Property{
 						Type:  propNode.TagName,
 						Start: propNode.Start,
 						End:   propNode.End,
 					}
 					run.Properties = append(run.Properties, prop)
+
+					propNum := fmt.Sprintf("Prop%v", i)
+					nodeMap[propNum] = child
 				}
 			}
 
@@ -182,17 +188,25 @@ func (n *node) Runs() []*Run {
 				run.Text = child.TextContent
 				run.TextStart = child.Start
 				run.TextEnd = child.End
+
+				nodeMap["text"] = child
 			}
 		}
-
 		runs = append(runs, run)
 	}
 
 	return runs
 }
 
-func (r *Run) EditText(newText string) {
-	r.Text = newText
+func (r *Run) EditText(newText string) error {
+	txtNode := r.NodesMap["text"]
+	if txtNode == nil {
+		return fmt.Errorf("no text node found in run")
+	}
+
+	txtNode.TextContent = newText
+
+	return nil
 }
 
 func (r *Run) AddProp(p *Property) {
@@ -205,4 +219,8 @@ func (r *Run) RemoveProp(p *Property) {
 			r.Properties = slices.Delete(r.Properties, i, i+1)
 		}
 	}
+}
+
+func (r *Run) ApplyRun() {
+
 }
