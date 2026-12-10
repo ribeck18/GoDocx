@@ -5,7 +5,6 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 )
 
@@ -17,6 +16,7 @@ type node struct {
 	End         int     `json:"end"`
 	TextContent string  `json:"text_content"`
 	Children    []*node `json:"child_nodes"`
+	NodeBytes   []byte  `json:"node_bytes"`
 }
 
 type updateNode struct {
@@ -64,10 +64,14 @@ func parseXML(xmlContent []byte) (*node, error) {
 			stack[len(stack)-1].TextContent = stack[len(stack)-1].TextContent + string(value)
 
 		case xml.EndElement:
-			stack[len(stack)-1].End = int(decoder.InputOffset())
-			stack[len(stack)-1].EndStart = startPos
-			stack = stack[:len(stack)-1]
+			end := int(decoder.InputOffset())
+			start := stack[len(stack)-1].Start
 
+			stack[len(stack)-1].End = end
+			stack[len(stack)-1].EndStart = startPos
+			stack[len(stack)-1].NodeBytes = xmlContent[start:end]
+
+			stack = stack[:len(stack)-1]
 		}
 
 	}
@@ -106,23 +110,14 @@ func (n *node) escapeXMLTextContent() {
 	n.TextContent = escaped.String()
 }
 
-func (n *node) Modify(newNodeContent updateNode) {
-	if newNodeContent.TagName != "" {
-		n.TagName = newNodeContent.TagName
+func (n *node) modify(newText string, newProp string) {
+	//this needs to modify actual bytes
+	if newText != "" {
 	}
-	if newNodeContent.Start != 0 {
-		n.Start = newNodeContent.Start
-	}
-	if newNodeContent.OpenEnd != 0 {
-		n.OpenEnd = newNodeContent.OpenEnd
-	}
-	if newNodeContent.End != 0 {
-		n.End = newNodeContent.End
-	}
-	if newNodeContent.TextContent != "" {
-		n.TextContent = newNodeContent.TextContent
-		n.escapeXMLTextContent()
-	}
+}
+
+func (n *node) print() {
+	fmt.Println(string(n.NodeBytes))
 }
 
 // need a func that finds specific runs so that I can see their exact format in the run.
@@ -134,6 +129,11 @@ type Run struct {
 	TextStart  int
 	TextEnd    int
 	NodesMap   map[string]*node
+	IsDirty    bool
+}
+
+func NewRun() *Run {
+	return &Run{IsDirty: false}
 }
 
 type Property struct {
@@ -167,7 +167,10 @@ func (n *node) Runs() []*Run {
 
 	var runs []*Run
 	for _, rNode := range rNodes {
-		run := &Run{RunStart: rNode.Start, RunEnd: rNode.End}
+		run := NewRun()
+		run.RunStart = rNode.Start
+		run.RunEnd = rNode.End
+
 		nodeMap := map[string]*node{"runHead": rNode}
 		for _, child := range rNode.Children {
 			if child.TagName == "rPr" {
@@ -198,29 +201,25 @@ func (n *node) Runs() []*Run {
 	return runs
 }
 
-func (r *Run) EditText(newText string) error {
+func (r *Run) editText(newText string) error {
 	txtNode := r.NodesMap["text"]
 	if txtNode == nil {
 		return fmt.Errorf("no text node found in run")
 	}
 
-	txtNode.TextContent = newText
+	r.Text = newText
 
 	return nil
 }
 
-func (r *Run) AddProp(p *Property) {
-	r.Properties = append(r.Properties, p)
-}
+// func (r *Run) AddProp(p *Property) {
+//
+// }
 
-func (r *Run) RemoveProp(p *Property) {
-	for i, prop := range r.Properties {
-		if prop.Type == p.Type {
-			r.Properties = slices.Delete(r.Properties, i, i+1)
-		}
-	}
-}
-
-func (r *Run) ApplyRun() {
-
-}
+// func (r *Run) RemoveProp(p *Property) {
+// 	for i, prop := range r.Properties {
+// 		if prop.Type == p.Type {
+// 			r.Properties = slices.Delete(r.Properties, i, i+1)
+// 		}
+// 	}
+// }
