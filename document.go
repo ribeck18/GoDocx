@@ -137,8 +137,8 @@ func (d *Document) ReplaceOriginalFile() (*os.File, error) {
 }
 
 // Parse the document into nodes and runs
-func (d *Document) ParseContent() error {
-	root, err := ParseXML(d.DocContent)
+func (d *Document) ParseDocument() error {
+	root, err := parseXML(d.DocContent)
 	if err != nil {
 		return err
 	}

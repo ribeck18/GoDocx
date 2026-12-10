@@ -31,7 +31,7 @@ type updateNode struct {
 //Peek stack[len(stack)-1]
 //Pop  stack = stack[:len(stack-1)]
 
-func ParseXML(xmlContent []byte) (*node, error) {
+func parseXML(xmlContent []byte) (*node, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(xmlContent))
 	root := &node{TagName: "ROOT"}
 	stack := []*node{root}

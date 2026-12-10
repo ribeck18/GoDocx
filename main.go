@@ -13,7 +13,7 @@ func main() {
 		panic(err)
 	}
 
-	tree, err := ParseXML(doc.DocContent)
+	tree, err := parseXML(doc.DocContent)
 	if err != nil {
 		panic(err)
 	}
@@ -42,7 +42,7 @@ func main() {
 		panic(err)
 	}
 
-	tree2, err := ParseXML(doc2.DocContent)
+	tree2, err := parseXML(doc2.DocContent)
 	if err != nil {
 		panic(err)
 	}
@@ -73,7 +73,7 @@ func checkRuns(path string) {
 	}
 	fmt.Println("file unpacked")
 
-	tree, err := ParseXML(doc.DocContent)
+	tree, err := parseXML(doc.DocContent)
 	if err != nil {
 		panic(err)
 	}
