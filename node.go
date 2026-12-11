@@ -130,6 +130,7 @@ type Run struct {
 	TextEnd    int
 	NodesMap   map[string]*node
 	IsDirty    bool
+	RunBytes   []byte
 }
 
 func NewRun() *Run {
@@ -150,7 +151,7 @@ func (p *Property) FindValue() {
 }
 
 // Finds all of the runs in a given node tree
-func (n *node) Runs() []*Run {
+func (n *node) Runs(sourceXML []byte) []*Run {
 	var rNodes []*node
 
 	var runNodes func(*node)
@@ -194,7 +195,10 @@ func (n *node) Runs() []*Run {
 
 				nodeMap["text"] = child
 			}
+			run.RunBytes = append(run.RunBytes, child.NodeBytes...)
 		}
+		run.RunBytes = bytes.Clone(sourceXML[rNode.Start:rNode.End])
+
 		runs = append(runs, run)
 	}
 
