@@ -130,6 +130,7 @@ type Run struct {
 	TextEnd    int
 	NodesMap   map[string]*node
 	IsDirty    bool
+	ByteMap    map[string][2]int
 	RunBytes   []byte
 }
 
@@ -206,14 +207,7 @@ func (n *node) Runs(sourceXML []byte) []*Run {
 }
 
 func (r *Run) editText(newText string) error {
-	txtNode := r.NodesMap["text"]
-	if txtNode == nil {
-		return fmt.Errorf("no text node found in run")
-	}
 
-	r.Text = newText
-
-	return nil
 }
 
 // func (r *Run) AddProp(p *Property) {
