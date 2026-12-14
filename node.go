@@ -206,3 +206,5 @@ func (n *node) Runs(sourceXML []byte) []*Run {
 
 	return runs
 }
+
+//add func here to modify a run. This will use the node modify. The purpose of this will pretty much just be to set the run to dirty.
