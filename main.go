@@ -32,7 +32,7 @@ func checkRuns(path string) {
 	}
 	fmt.Println("xml parsed")
 
-	runs := tree.Runs()
+	runs := tree.Runs(doc.DocContent)
 	fmt.Println("runs made")
 	if len(runs) <= 0 {
 		fmt.Printf("runs made is 0 or less")
@@ -41,7 +41,7 @@ func checkRuns(path string) {
 	for i, run := range runs {
 		fmt.Printf("Run %v:\n", i)
 		for _, prop := range run.Properties {
-			fmt.Printf("  Property: %s\n", prop.Type)
+			fmt.Printf("  Property: %s\n", prop.TagName)
 		}
 		fmt.Printf("  Text: %s\n", run.Text)
 	}

@@ -3,12 +3,10 @@ package main
 import (
 	"archive/zip"
 	"bytes"
-	"cmp"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 )
 
 const SIZE_LIMIT = 64 << 20
@@ -56,34 +54,33 @@ func (d *Document) UnpackFromFile() error {
 	return nil
 }
 
-func (d *Document) UpdateXML(nodes []*node) {
+func (d *Document) UpdateXML() error {
+	var out bytes.Buffer
+	cursor := 0
 
-	//sort by start point
-	slices.SortFunc(nodes, func(a, b *node) int {
-		return cmp.Compare(a.Start, b.Start)
-	})
-	//amount to add based on the previous start
-	byteIncrease := 0
+	for _, run := range d.Runs {
+		if run.IsDirty {
+			_, err := out.Write(d.DocContent[cursor:run.RunStart])
+			if err != nil {
+				return err
+			}
 
-	for _, n := range nodes {
-		var out bytes.Buffer
-		start := n.Start + byteIncrease
-		openEnd := n.OpenEnd + byteIncrease
-		endStart := n.EndStart + byteIncrease
-		end := n.End + byteIncrease
+			if err := run.RootNode.WriteBytes(&out); err != nil {
+				return err
+			}
 
-		openTag := d.DocContent[start:openEnd]
-		closeTag := d.DocContent[endStart:end]
-
-		out.Write(d.DocContent[:start])
-		out.Write(openTag)
-		out.Write([]byte(n.TextContent))
-		out.Write(closeTag)
-		out.Write(d.DocContent[end:])
-
-		d.DocContent = out.Bytes()
-		byteIncrease += len([]byte(n.TextContent))
+			cursor = run.RunEnd
+		}
 	}
+
+	_, err := out.Write(d.DocContent[cursor:])
+	if err != nil {
+		return err
+	}
+
+	d.DocContent = out.Bytes()
+
+	return nil
 }
 
 func (d *Document) ReplaceOriginalFile() (*os.File, error) {
@@ -144,7 +141,7 @@ func (d *Document) ParseDocument() error {
 	}
 
 	d.NodeTree = root
-	d.Runs = root.Runs()
+	d.Runs = root.Runs(d.DocContent)
 
 	return nil
 }

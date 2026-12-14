@@ -17,6 +17,9 @@ type node struct {
 	TextContent string  `json:"text_content"`
 	Children    []*node `json:"child_nodes"`
 	NodeBytes   []byte  `json:"node_bytes"`
+	OpenTag     []byte
+	CloseTag    []byte
+	IsDirty     bool
 }
 
 type updateNode struct {
@@ -28,9 +31,7 @@ type updateNode struct {
 	TextContent string `json:"text_content"`
 }
 
-//Peek stack[len(stack)-1]
-//Pop  stack = stack[:len(stack-1)]
-
+// Parse xml content into a node tree
 func parseXML(xmlContent []byte) (*node, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(xmlContent))
 	root := &node{TagName: "ROOT"}
@@ -54,6 +55,7 @@ func parseXML(xmlContent []byte) (*node, error) {
 				TagName: value.Name.Local,
 				Start:   startPos,
 				OpenEnd: int(decoder.InputOffset()),
+				OpenTag: xmlContent[startPos:int(decoder.InputOffset())],
 			}
 
 			parent := stack[len(stack)-1]
@@ -70,6 +72,7 @@ func parseXML(xmlContent []byte) (*node, error) {
 			stack[len(stack)-1].End = end
 			stack[len(stack)-1].EndStart = startPos
 			stack[len(stack)-1].NodeBytes = xmlContent[start:end]
+			stack[len(stack)-1].CloseTag = xmlContent[startPos:end]
 
 			stack = stack[:len(stack)-1]
 		}
@@ -79,6 +82,7 @@ func parseXML(xmlContent []byte) (*node, error) {
 	return root, nil
 }
 
+// Print the entire node tree to the terminal
 func (n *node) PrintTree(depth int) {
 	indent := strings.Repeat("  ", depth)
 	fmt.Printf("%sName: %s | Start: %v | Open End: %v | End: %v | Text: %s\n", indent, n.TagName, n.Start, n.OpenEnd, n.End, n.TextContent)
@@ -104,51 +108,61 @@ func (n *node) FindChildNode(nodeName string) *node {
 	return nil
 }
 
+// performs an xml.Escape on text content of a node
 func (n *node) escapeXMLTextContent() {
 	var escaped bytes.Buffer
 	xml.Escape(&escaped, []byte(n.TextContent))
 	n.TextContent = escaped.String()
 }
 
-func (n *node) modify(newText string, newProp string) {
-	//this needs to modify actual bytes
-	if newText != "" {
-	}
+// Dirties a node and sets it's new text content
+func (n *node) modifyText(newText string) {
+	n.TextContent = newText
+	n.IsDirty = true
 }
 
+// Writes the entire tree to bytes. Accounts for dirty nodes, and writes them with the new content. On an untouched tree it writes verbatim to the original. It includes unknown nodes as well.
+func (n *node) WriteBytes(w *bytes.Buffer) error {
+	if !n.IsDirty {
+		w.Write(n.NodeBytes)
+		return nil
+	}
+
+	w.Write(n.OpenTag)
+	if len(n.Children) > 0 {
+		for _, child := range n.Children {
+			if err := child.WriteBytes(w); err != nil {
+				return err
+			}
+		}
+	} else if n.TextContent != "" {
+		if err := xml.EscapeText(w, []byte(n.TextContent)); err != nil {
+			return err
+		}
+	}
+
+	w.Write(n.CloseTag)
+	return nil
+}
+
+// Print the node bytes to the terminal
 func (n *node) print() {
 	fmt.Println(string(n.NodeBytes))
 }
 
-// need a func that finds specific runs so that I can see their exact format in the run.
 type Run struct {
-	Properties []*Property
-	Text       string
+	Properties []*node
+	Text       *node
 	RunStart   int
 	RunEnd     int
-	TextStart  int
-	TextEnd    int
-	NodesMap   map[string]*node
 	IsDirty    bool
-	ByteMap    map[string][2]int
 	RunBytes   []byte
+	RootNode   *node
 }
 
-func NewRun() *Run {
-	return &Run{IsDirty: false}
-}
-
-type Property struct {
-	Type  string
-	Value string
-	Start int
-	End   int
-}
-
-func (p *Property) FindValue() {
-	//This needs to check if the property carries a value and if it does it needs to set p.Value
-	//This will be common on strike throughs and font sizes and colors etc.
-	//Remember to add this to n.Runs() so that it auto determines the prop value
+// Creates a new run with IsDirty set to false
+func NewRun(root *node) *Run {
+	return &Run{IsDirty: false, RootNode: root}
 }
 
 // Finds all of the runs in a given node tree
@@ -169,32 +183,19 @@ func (n *node) Runs(sourceXML []byte) []*Run {
 
 	var runs []*Run
 	for _, rNode := range rNodes {
-		run := NewRun()
+		run := NewRun(rNode)
 		run.RunStart = rNode.Start
 		run.RunEnd = rNode.End
 
-		nodeMap := map[string]*node{"runHead": rNode}
 		for _, child := range rNode.Children {
 			if child.TagName == "rPr" {
-				for i, propNode := range child.Children {
-					prop := &Property{
-						Type:  propNode.TagName,
-						Start: propNode.Start,
-						End:   propNode.End,
-					}
-					run.Properties = append(run.Properties, prop)
-
-					propNum := fmt.Sprintf("Prop%v", i)
-					nodeMap[propNum] = child
+				for _, propNode := range child.Children {
+					run.Properties = append(run.Properties, propNode)
 				}
 			}
 
 			if child.TagName == "t" {
-				run.Text = child.TextContent
-				run.TextStart = child.Start
-				run.TextEnd = child.End
-
-				nodeMap["text"] = child
+				run.Text = child
 			}
 			run.RunBytes = append(run.RunBytes, child.NodeBytes...)
 		}
@@ -205,19 +206,3 @@ func (n *node) Runs(sourceXML []byte) []*Run {
 
 	return runs
 }
-
-func (r *Run) editText(newText string) error {
-
-}
-
-// func (r *Run) AddProp(p *Property) {
-//
-// }
-
-// func (r *Run) RemoveProp(p *Property) {
-// 	for i, prop := range r.Properties {
-// 		if prop.Type == p.Type {
-// 			r.Properties = slices.Delete(r.Properties, i, i+1)
-// 		}
-// 	}
-// }
